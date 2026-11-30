@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>চ্যাট রিডার</title>
+<style>
+:root{--bg:#efeae2;--hdr:#008069;--hdrt:#fff;--me:#d9fdd3;--them:#fff;--txt:#111b21;--sub:#667781;--chip:#fff3c5;--sys:#fff;--card:#fff;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b141a;--hdr:#202c33;--me:#005c4b;--them:#202c33;--txt:#e9edef;--sub:#8696a0;--chip:#182229;--sys:#182229;--card:#202c33}}
+:root[data-theme="dark"]{--bg:#0b141a;--hdr:#202c33;--me:#005c4b;--them:#202c33;--txt:#e9edef;--sub:#8696a0;--chip:#182229;--sys:#182229;--card:#202c33}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;display:flex;flex-direction:column;padding-top:var(--safe-t)}
+header{background:var(--hdr);color:var(--hdrt);padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) header{color:#e9edef}}
+.av{width:38px;height:38px;border-radius:50%;background:#aebac1;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+header .nm{flex:1;min-width:0}
+header b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{opacity:.8;font-size:12px}
+header button,header select{background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:8px;padding:6px 9px;font-size:13px}
+header select option{color:#000}
+#chat{flex:1;overflow-y:auto;padding:10px 8px calc(10px + var(--safe-b));display:flex;flex-direction:column;gap:3px}
+.start{margin:auto;text-align:center;background:var(--card);padding:26px 20px;border-radius:14px;max-width:340px;line-height:1.6}
+.start h2{margin:0 0 8px}
+.start p{color:var(--sub);font-size:14px;margin:6px 0}
+.btn{display:inline-block;background:#00a884;color:#fff;border-radius:24px;padding:12px 24px;font-size:16px;margin-top:10px;cursor:pointer}
+.day{align-self:center;background:var(--chip);color:var(--sub);font-size:12px;padding:4px 10px;border-radius:8px;margin:8px 0}
+.sys{align-self:center;background:var(--sys);color:var(--sub);font-size:12px;padding:4px 10px;border-radius:8px;max-width:85%;text-align:center}
+.m{max-width:82%;padding:5px 8px 4px;border-radius:9px;position:relative;box-shadow:0 1px .5px rgba(0,0,0,.13);word-wrap:break-word;overflow-wrap:anywhere}
+.m.me{align-self:flex-end;background:var(--me);border-top-right-radius:2px}
+.m.th{align-self:flex-start;background:var(--them);border-top-left-radius:2px}
+.m .who{font-size:12.5px;font-weight:600;color:#1fa855;margin-bottom:1px}
+.m .t{white-space:pre-wrap;font-size:15px;line-height:1.35}
+.m .tm{font-size:11px;color:var(--sub);text-align:right;margin-top:2px;float:right;margin-left:10px;position:relative;top:3px}
+.m img,.m video{max-width:100%;border-radius:6px;display:block;margin-bottom:3px;max-height:360px;cursor:pointer}
+.m audio{width:230px;max-width:100%;height:40px}
+.m .file{background:rgba(0,0,0,.07);padding:8px;border-radius:6px;font-size:14px}
+.m .file a{color:inherit}
+.m::after{content:"";display:block;clear:both}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9}
+#lb img{max-width:100%;max-height:100%}
+a{color:#027eb5}
+</style>
+</head>
+<body>
+<header>
+  <div class="av" id="av">💬</div>
+  <div class="nm"><b id="title">চ্যাট রিডার</b><small id="sub">আপনার WhatsApp zip সিলেক্ট করুন</small></div>
+  <select id="me" style="display:none" title="আমি কে"></select>
+  <button id="th">🌓</button>
+  <button id="pick">📂</button>
+</header>
+<div id="chat">
+  <div class="start" id="start">
+    <h2>💬 চ্যাট রিডার</h2>
+    <p>WhatsApp থেকে Export করা .zip ফাইল সিলেক্ট করুন। চ্যাট, ছবি, ভয়েস মেসেজ ও ভিডিও আসল WhatsApp-এর মতো দেখাবে।</p>
+    <p>🔒 সবকিছু আপনার ফোনেই চলে, কোথাও আপলোড হয় না।</p>
+    <label class="btn" for="f">ZIP সিলেক্ট করুন</label>
+  </div>
+</div>
+<input type="file" id="f" accept=".zip,application/zip,.txt" hidden>
+<div id="lb"><img id="lbi" alt=""></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let msgs=[],media={},senders=[],convName="";
+const LINE=/^[\u200e\u200f]?\[?(\d{1,4}[\/\.\-]\d{1,2}[\/\.\-]\d{1,4}),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\]?\s*(?:[-–]\s)?([\s\S]*)$/;
+const MEDIA=/([^\s:<>"]+\.(?:jpe?g|png|webp|gif|opus|ogg|m4a|mp3|aac|mp4|3gp|mov|webm|pdf|docx?|xlsx?|pptx?|zip|apk|vcf))/i;
+const MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",opus:"audio/ogg; codecs=opus",ogg:"audio/ogg",m4a:"audio/mp4",mp3:"audio/mpeg",aac:"audio/aac",mp4:"video/mp4","3gp":"video/3gpp",mov:"video/quicktime",webm:"video/webm",pdf:"application/pdf"};
+
+function parse(text){
+  const out=[];
+  text=text.replace(/^\uFEFF/,"");
+  for(const raw of text.split(/\r?\n/)){
+    const m=raw.match(LINE);
+    if(m){
+      let body=m[3],sender=null;
+      const i=body.indexOf(": ");
+      if(i>0&&i<60){sender=body.slice(0,i).replace(/^[\u200e\u200f~\s]+/,"");body=body.slice(i+2)}
+      out.push({d:m[1],t:m[2],s:sender,b:body});
+    }else if(out.length){out[out.length-1].b+="\n"+raw}
+  }
+  return out;
+}
+function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+function link(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
+function mediaHtml(name){
+  const url=media[name.toLowerCase()];
+  if(!url)return null;
+  const ext=name.split(".").pop().toLowerCase();
+  if(/^(jpe?g|png|webp|gif)$/.test(ext))return `<img src="${url}" loading="lazy" alt="">`;
+  if(/^(mp4|3gp|mov|webm)$/.test(ext))return `<video src="${url}" controls preload="metadata" playsinline></video>`;
+  if(/^(opus|ogg|m4a|mp3|aac)$/.test(ext))return `<audio src="${url}" controls preload="none"></audio>`;
+  return `<div class="file">📄 <a href="${url}" download="${esc(name)}">${esc(name)}</a></div>`;
+}
+function render(){
+  const meName=$("me").value;
+  const box=$("chat");box.innerHTML="";
+  const frag=document.createDocumentFragment();
+  let lastDay="";
+  for(const m of msgs){
+    if(m.d!==lastDay){lastDay=m.d;const e=document.createElement("div");e.className="day";e.textContent=m.d;frag.appendChild(e)}
+    const el=document.createElement("div");
+    if(!m.s){el.className="sys";el.textContent=m.b.replace(/[\u200e\u200f]/g,"");frag.appendChild(el);continue}
+    el.className="m "+(m.s===meName?"me":"th");
+    let html="";
+    if(m.s!==meName&&senders.length>2)html+=`<div class="who">${esc(m.s)}</div>`;
+    const clean=m.b.replace(/[\u200e\u200f]/g,"");
+    const fm=clean.match(MEDIA);
+    let shown=false,rest=clean;
+    if(fm){
+      const h=mediaHtml(fm[1]);
+      if(h){html+=h;shown=true;rest=clean.replace(fm[1],"").replace(/\(file attached\)|<attached:\s*>/gi,"").replace(/<attached:?\s*>/gi,"").trim()}
+    }
+    if(!shown&&/<Media omitted>|media omitted/i.test(clean)){html+=`<div class="file">📷 মিডিয়া (ZIP-এ নেই)</div>`;rest=""}
+    if(rest)html+=`<div class="t">${link(rest)}</div>`;
+    html+=`<span class="tm">${esc(m.t)}</span>`;
+    el.innerHTML=html;frag.appendChild(el);
+  }
+  box.appendChild(frag);
+  box.scrollTop=box.scrollHeight;
+}
+async function load(file){
+  $("sub").textContent="লোড হচ্ছে…";
+  try{
+    let text="";media={};
+    if(/\.txt$/i.test(file.name)){text=await file.text();convName=file.name}
+    else{
+      const zip=await JSZip.loadAsync(file);
+      convName=file.name;
+      let txtEntry=null;
+      const jobs=[];
+      zip.forEach((p,e)=>{
+        if(e.dir)return;
+        const base=p.split("/").pop();
+        if(/\.txt$/i.test(base)&&!txtEntry)txtEntry=e;
+        else if(!/\.txt$/i.test(base)){
+          const ext=base.split(".").pop().toLowerCase();
+          jobs.push(e.async("blob").then(b=>{media[base.toLowerCase()]=URL.createObjectURL(new Blob([b],{type:MIME[ext]||""}))}));
+        }
+      });
+      if(!txtEntry)throw new Error("ZIP-এ কোনো .txt চ্যাট ফাইল পাওয়া যায়নি");
+      text=await txtEntry.async("string");
+      await Promise.all(jobs);
+    }
+    msgs=parse(text);
+    if(!msgs.length)throw new Error("চ্যাট পড়া যায়নি");
+    const cnt={};msgs.forEach(m=>{if(m.s)cnt[m.s]=(cnt[m.s]||0)+1});
+    senders=Object.keys(cnt);
+    let name=convName.replace(/\.(zip|txt)$/i,"").replace(/^WhatsApp Chat (with|-)\s*/i,"").replace(/[\u200e\u200f]/g,"").trim();
+    const other=senders.find(s=>name&&s.includes(name))||senders[0];
+    const meDef=senders.find(s=>s!==other)||senders[0];
+    $("me").innerHTML=senders.map(s=>`<option ${s===meDef?"selected":""}>${esc(s)}</option>`).join("");
+    $("me").style.display="";
+    $("title").textContent=name||other;
+    $("av").textContent=(name||other||"?").trim().charAt(0).toUpperCase();
+    $("sub").textContent=msgs.length+" টি মেসেজ · 'আমি' সিলেক্ট করুন ▸";
+    render();
+  }catch(e){
+    $("sub").textContent="ত্রুটি";
+    $("chat").innerHTML=`<div class="start"><h2>⚠️ সমস্যা হয়েছে</h2><p>${esc(String(e.message||e))}</p><label class="btn" for="f">আবার চেষ্টা করুন</label></div>`;
+  }
+}
+$("f").onchange=e=>{if(e.target.files[0])load(e.target.files[0])};
+$("pick").onclick=()=>$("f").click();
+$("me").onchange=render;
+$("th").onclick=()=>{
+  const r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()==="#0b141a";
+  r.setAttribute("data-theme",dark?"light":"dark");
+};
+$("chat").addEventListener("click",e=>{
+  if(e.target.tagName==="IMG"){$("lbi").src=e.target.src;$("lb").style.display="flex"}
+});
+$("lb").onclick=()=>{$("lb").style.display="none"};
+</script>
+</body>
+</html>
