@@ -1,4 +1,4 @@
-name: Build APK
+name: Build (Rust → WASM → APK)
 on:
   push:
     branches: [main]
@@ -6,28 +6,49 @@ on:
 permissions:
   contents: write
 jobs:
-  apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rust unit tests (parser)
+        run: cargo test --lib
+
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+
+      - name: Build WebAssembly app
+        run: |
+          wasm-pack build --target web --release --out-dir www/pkg --no-typescript
+          rm -f www/pkg/.gitignore www/pkg/package.json www/pkg/README.md
+          cp index.html manifest.json sw.js icon-192.png icon-512.png www/
+          ls -la www www/pkg
+
+      - name: Package web build
+        run: cd www && zip -r ../www.zip .
+
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - name: Prepare web assets
-        run: |
-          mkdir -p www
-          cp index.html jszip.min.js manifest.json icon-192.png icon-512.png www/
-      - name: Install and add Android
+
+      - name: Add Android (Capacitor)
         run: |
           npm install
           npx cap add android
           npx cap sync android
+
       - name: App icon
         run: |
           pip install pillow
           python3 - <<'PY'
-          import os,shutil
+          import shutil
           from PIL import Image
           res="android/app/src/main/res"
           shutil.rmtree(res+"/mipmap-anydpi-v26",ignore_errors=True)
@@ -36,20 +57,33 @@ jobs:
               for n in ("ic_launcher","ic_launcher_round"):
                   im.resize((s,s)).save(f"{res}/mipmap-{d}/{n}.png")
           PY
-      - name: Use fixed signing key (so updates keep your saved progress)
+
+      - name: Fixed signing key (updates keep saved data)
         run: |
           mkdir -p ~/.android
           cp android-signing/debug.keystore ~/.android/debug.keystore
+
       - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
-      - name: Rename
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk chat-reader.apk
+
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk chat-reader.apk
+
       - uses: actions/upload-artifact@v4
         with: { name: chat-reader-apk, path: chat-reader.apk }
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ github.run_number }}
-          name: Chat Reader APK #${{ github.run_number }}
-          files: chat-reader.apk
+          name: After Dark (Rust) #${{ github.run_number }}
+          files: |
+            chat-reader.apk
+            www.zip
+
+      - name: Publish web app to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./www
+          force_orphan: true
