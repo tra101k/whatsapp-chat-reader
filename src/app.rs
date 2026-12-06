@@ -1020,18 +1020,5 @@ pub fn main() {
     wire();
     request_persist();
     register_sw();
-    if ls_get("wcr.age18").as_deref() == Some("1") {
-        spawn_local(boot());
-        return;
-    }
-    set_display("gate", "flex");
-    show_home();
-    on("gateYes", "click", |_| {
-        ls_set("wcr.age18", "1");
-        set_display("gate", "none");
-        spawn_local(boot());
-    });
-    on("gateNo", "click", |_| {
-        set_html("gate", "<div class=\"big\">👋</div><h2>See you later</h2><p>This app is for adults only.</p>");
-    });
+    spawn_local(boot());
 }

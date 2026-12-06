@@ -1,6 +1,6 @@
 # After Dark – WhatsApp Chat Reader 🔥 (written in Rust)
 
-Open an exported WhatsApp chat `.zip` and read it in a bold, dark, premium UI (18+ theme).
+Open an exported WhatsApp chat `.zip` and read it in a bold, dark, premium UI.
 Everything runs on your device — nothing is uploaded.
 
 **The whole app is Rust** (`src/`): chat parser, ZIP reading, saved-chat storage (IndexedDB),
@@ -13,7 +13,7 @@ resume/progress tracking, and all UI rendering. It compiles to WebAssembly (`was
 - A newer export with the same name (e.g. `... (1).zip`) continues where you stopped
 - Reading stats: progress %, times opened, first/last opened
 - Images, voice notes and video play inline (decoded lazily, fast on big chats)
-- Dark "Velvet" and light "Blush" themes, 18+ age gate
+- Dark "Velvet" and light "Blush" themes
 - Installable web app (PWA) and Android APK
 
 ## Build
