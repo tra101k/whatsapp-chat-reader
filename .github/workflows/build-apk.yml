@@ -1,0 +1,55 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html jszip.min.js manifest.json icon-192.png icon-512.png www/
+      - name: Install and add Android
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+      - name: App icon
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          import os,shutil
+          from PIL import Image
+          res="android/app/src/main/res"
+          shutil.rmtree(res+"/mipmap-anydpi-v26",ignore_errors=True)
+          im=Image.open("icon-512.png").convert("RGBA")
+          for d,s in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
+              for n in ("ic_launcher","ic_launcher_round"):
+                  im.resize((s,s)).save(f"{res}/mipmap-{d}/{n}.png")
+          PY
+      - name: Use fixed signing key (so updates keep your saved progress)
+        run: |
+          mkdir -p ~/.android
+          cp android-signing/debug.keystore ~/.android/debug.keystore
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Rename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk chat-reader.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: chat-reader-apk, path: chat-reader.apk }
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Chat Reader APK #${{ github.run_number }}
+          files: chat-reader.apk

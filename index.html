@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#008069">
+<link rel="icon" href="icon-192.png">
 <title>চ্যাট রিডার</title>
 <style>
 :root{--bg:#efeae2;--hdr:#008069;--hdrt:#fff;--me:#d9fdd3;--them:#fff;--txt:#111b21;--sub:#667781;--chip:#fff3c5;--sys:#fff;--card:#fff;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px)}
@@ -40,6 +43,33 @@ header select option{color:#000}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9}
 #lb img{max-width:100%;max-height:100%}
 a{color:#027eb5}
+
+#chat{position:relative}
+header select{max-width:92px}
+.m img,.m video{min-height:90px;background:rgba(0,0,0,.06)}
+.mark{align-self:center;background:#00a884;color:#fff;font-size:12px;padding:5px 12px;border-radius:14px;margin:10px 0;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--safe-b));transform:translateX(-50%);background:rgba(17,27,33,.94);color:#fff;padding:10px 16px;border-radius:22px;font-size:13px;z-index:8;max-width:90%;text-align:center;display:none}
+#pct{position:fixed;right:10px;bottom:calc(14px + var(--safe-b));background:var(--hdr);color:var(--hdrt);font-size:12px;padding:5px 10px;border-radius:14px;opacity:.9;z-index:5;display:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #pct{color:#e9edef}}
+#info{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#info .box{background:var(--card);color:var(--txt);width:100%;max-width:480px;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + var(--safe-b));max-height:85%;overflow:auto}
+#info h3{margin:0 0 10px}
+#info table{width:100%;border-collapse:collapse;font-size:14px}
+#info td{padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2);vertical-align:top}
+#info td:first-child{color:var(--sub);width:46%}
+.bar{height:8px;background:rgba(128,128,128,.25);border-radius:6px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:#00a884}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row button{flex:1 1 45%;background:#00a884;color:#fff;border:0;border-radius:10px;padding:10px;font-size:14px}
+.row button.g{background:rgba(128,128,128,.25);color:var(--txt)}
+.row button.r{background:#d93025}
+.hist{margin-top:14px;text-align:left}
+.hist h4{margin:0 0 6px;font-size:13px;color:var(--sub)}
+.hi{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(128,128,128,.2);font-size:14px}
+.hi div{flex:1;min-width:0}
+.hi b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hi small{color:var(--sub)}
+.hi button{background:none;border:0;color:var(--sub);font-size:16px}
 </style>
 </head>
 <body>
@@ -48,6 +78,7 @@ a{color:#027eb5}
   <div class="nm"><b id="title">চ্যাট রিডার</b><small id="sub">আপনার WhatsApp zip সিলেক্ট করুন</small></div>
   <select id="me" style="display:none" title="আমি কে"></select>
   <button id="th">🌓</button>
+  <button id="infoBtn" style="display:none" title="পড়ার তথ্য">🔖</button>
   <button id="pick">📂</button>
 </header>
 <div id="chat">
@@ -56,14 +87,18 @@ a{color:#027eb5}
     <p>WhatsApp থেকে Export করা .zip ফাইল সিলেক্ট করুন। চ্যাট, ছবি, ভয়েস মেসেজ ও ভিডিও আসল WhatsApp-এর মতো দেখাবে।</p>
     <p>🔒 সবকিছু আপনার ফোনেই চলে, কোথাও আপলোড হয় না।</p>
     <label class="btn" for="f">ZIP সিলেক্ট করুন</label>
+    <div class="hist" id="hist"></div>
   </div>
 </div>
 <input type="file" id="f" accept=".zip,application/zip,.txt" hidden>
 <div id="lb"><img id="lbi" alt=""></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<div id="pct"></div>
+<div class="toast" id="toast"></div>
+<div id="info"><div class="box" id="infoBox"></div></div>
+<script src="jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let msgs=[],media={},senders=[],convName="";
+let msgs=[],media={},senders=[],convName="",els=[],sigs=[],rec=null,key="",curPos=0,maxRead=-1,prevMax=-1,ready=false,saveT=null;
 const LINE=/^[\u200e\u200f]?\[?(\d{1,4}[\/\.\-]\d{1,2}[\/\.\-]\d{1,4}),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\]?\s*(?:[-–]\s)?([\s\S]*)$/;
 const MEDIA=/([^\s:<>"]+\.(?:jpe?g|png|webp|gif|opus|ogg|m4a|mp3|aac|mp4|3gp|mov|webm|pdf|docx?|xlsx?|pptx?|zip|apk|vcf))/i;
 const MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",opus:"audio/ogg; codecs=opus",ogg:"audio/ogg",m4a:"audio/mp4",mp3:"audio/mpeg",aac:"audio/aac",mp4:"video/mp4","3gp":"video/3gpp",mov:"video/quicktime",webm:"video/webm",pdf:"application/pdf"};
@@ -95,12 +130,14 @@ function mediaHtml(name){
 }
 function render(){
   const meName=$("me").value;
-  const box=$("chat");box.innerHTML="";
+  const box=$("chat");box.innerHTML="";els=[];
   const frag=document.createDocumentFragment();
   let lastDay="";
-  for(const m of msgs){
+  for(let i=0;i<msgs.length;i++){
+    const m=msgs[i];
+    if(i===prevMax+1&&prevMax>=0){const mk=document.createElement("div");mk.className="mark";mk.textContent="📖 আগের বার এখান পর্যন্ত পড়েছিলেন ↑ — নিচে নতুন/না-পড়া";frag.appendChild(mk)}
     if(m.d!==lastDay){lastDay=m.d;const e=document.createElement("div");e.className="day";e.textContent=m.d;frag.appendChild(e)}
-    const el=document.createElement("div");
+    const el=document.createElement("div");els[i]=el;
     if(!m.s){el.className="sys";el.textContent=m.b.replace(/[\u200e\u200f]/g,"");frag.appendChild(el);continue}
     el.className="m "+(m.s===meName?"me":"th");
     let html="";
@@ -118,7 +155,6 @@ function render(){
     el.innerHTML=html;frag.appendChild(el);
   }
   box.appendChild(frag);
-  box.scrollTop=box.scrollHeight;
 }
 async function load(file){
   $("sub").textContent="লোড হচ্ছে…";
@@ -152,18 +188,159 @@ async function load(file){
     const meDef=senders.find(s=>s!==other)||senders[0];
     $("me").innerHTML=senders.map(s=>`<option ${s===meDef?"selected":""}>${esc(s)}</option>`).join("");
     $("me").style.display="";
+    $("infoBtn").style.display="";
+    initRecord();
     $("title").textContent=name||other;
     $("av").textContent=(name||other||"?").trim().charAt(0).toUpperCase();
     $("sub").textContent=msgs.length+" টি মেসেজ · 'আমি' সিলেক্ট করুন ▸";
     render();
+    startReading();
   }catch(e){
     $("sub").textContent="ত্রুটি";
     $("chat").innerHTML=`<div class="start"><h2>⚠️ সমস্যা হয়েছে</h2><p>${esc(String(e.message||e))}</p><label class="btn" for="f">আবার চেষ্টা করুন</label></div>`;
   }
 }
+
+/* ===== পড়ার অগ্রগতি (progress) সেভ/রিজিউম ===== */
+const STORE="wcr.progress.v1";
+let db={};
+try{db=JSON.parse(localStorage.getItem(STORE)||"{}")||{}}catch(e){db={}}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+function flush(){try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}}
+function normKey(n){return n.replace(/\.(zip|txt)$/i,"").replace(/\s*\(\d+\)\s*$/,"").replace(/[\u200e\u200f]/g,"").trim().toLowerCase()}
+function sigOf(m){return m.d+"|"+m.t+"|"+(m.s||"")+"|"+m.b.slice(0,40)}
+function locate(a){
+  if(!a)return -1;
+  if(sigs[a.i]===a.sig)return a.i;
+  let best=-1,bd=1e9;
+  for(let i=0;i<sigs.length;i++)if(sigs[i]===a.sig){const d=Math.abs(i-a.i);if(d<bd){bd=d;best=i}}
+  if(best>=0)return best;
+  return Math.min(a.i,sigs.length-1);
+}
+const mk=i=>i>=0&&i<msgs.length?{i,sig:sigs[i]}:null;
+const fmt=ts=>ts?new Date(ts).toLocaleString("bn-BD",{dateStyle:"medium",timeStyle:"short"}):"—";
+const msgDate=i=>i>=0&&msgs[i]?msgs[i].d+" "+msgs[i].t:"—";
+function initRecord(){
+  key=normKey(convName);
+  sigs=msgs.map(sigOf);
+  const old=db[key];
+  rec=old||{name:convName.replace(/\.(zip|txt)$/i,""),opens:0,first:Date.now()};
+  rec.prevOpen=rec.last||null;
+  rec.opens=(rec.opens||0)+1;
+  rec.last=Date.now();
+  rec.total=msgs.length;
+  rec.name=convName.replace(/\.(zip|txt)$/i,"").replace(/\s*\(\d+\)\s*$/,"");
+  const p=locate(rec.pos),mx=locate(rec.max);
+  curPos=old&&p>=0?p:0;
+  maxRead=old&&mx>=0?mx:-1;
+  prevMax=maxRead;
+  if(rec.me&&senders.includes(rec.me))$("me").value=rec.me;
+  rec.me=$("me").value;
+  db[key]=rec;flush();
+}
+function jumpTo(i){
+  i=Math.max(0,Math.min(i,msgs.length-1));
+  const el=els[i];if(!el)return;
+  $("chat").scrollTop=Math.max(0,el.offsetTop-8);
+}
+function startReading(){
+  ready=false;
+  const resumed=rec.opens>1&&curPos>0;
+  jumpTo(curPos);
+  setTimeout(()=>jumpTo(curPos),350);
+  setTimeout(()=>{jumpTo(curPos);ready=true;track()},900);
+  if(resumed){
+    toast("▶ আগের জায়গা থেকে শুরু · মেসেজ "+(curPos+1)+" ("+msgDate(curPos)+")");
+  }else if(rec.opens>1){toast("এই চ্যাট আগেও খুলেছেন — শুরু থেকে")}
+  $("pct").style.display="block";
+  updateStatus();
+}
+function visibleRange(){
+  const c=$("chat"),top=c.scrollTop,bot=top+c.clientHeight;
+  let lo=0,hi=els.length-1,first=0;
+  while(lo<=hi){const mid=(lo+hi)>>1,e=els[mid];if(e.offsetTop+e.offsetHeight>top+4){first=mid;hi=mid-1}else lo=mid+1}
+  lo=first;hi=els.length-1;let last=first;
+  while(lo<=hi){const mid=(lo+hi)>>1;if(els[mid].offsetTop<bot-16){last=mid;lo=mid+1}else hi=mid-1}
+  return [first,last];
+}
+function track(){
+  if(!ready||!els.length)return;
+  const [f,l]=visibleRange();
+  curPos=f;
+  if(l>maxRead)maxRead=l;
+  rec.pos=mk(curPos);rec.max=mk(maxRead);rec.last=Date.now();
+  updateStatus();
+  clearTimeout(saveT);saveT=setTimeout(flush,400);
+}
+function updateStatus(){
+  if(!rec)return;
+  const pc=msgs.length?Math.round((maxRead+1)/msgs.length*100):0;
+  $("sub").textContent="পড়া "+(maxRead+1)+"/"+msgs.length+" ("+pc+"%) · "+rec.opens+" বার খোলা";
+  $("pct").textContent="মেসেজ "+(curPos+1)+" · "+pc+"%";
+}
+let toastT;
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toastT);toastT=setTimeout(()=>e.style.display="none",4200)}
+$("chat").addEventListener("scroll",()=>{clearTimeout(window._st);window._st=setTimeout(track,150)},{passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){track();flush()}});
+window.addEventListener("pagehide",()=>{track();flush()});
+
+/* ===== 🔖 তথ্য প্যানেল ===== */
+function openInfo(){
+  track();
+  const pc=Math.round((maxRead+1)/msgs.length*100);
+  $("infoBox").innerHTML=`<h3>🔖 ${esc(rec.name)}</h3>
+  <div class="bar"><i style="width:${pc}%"></i></div>
+  <small style="color:var(--sub)">${pc}% পড়া হয়েছে</small>
+  <table>
+   <tr><td>মোট মেসেজ</td><td>${msgs.length}</td></tr>
+   <tr><td>এ পর্যন্ত পড়েছেন</td><td>মেসেজ ${maxRead+1}<br><small>${esc(msgDate(maxRead))}</small></td></tr>
+   <tr><td>এখন যেখানে আছেন</td><td>মেসেজ ${curPos+1}<br><small>${esc(msgDate(curPos))}</small></td></tr>
+   <tr><td>কতবার খুলেছেন</td><td>${rec.opens} বার</td></tr>
+   <tr><td>প্রথম খুলেছেন</td><td>${fmt(rec.first)}</td></tr>
+   <tr><td>আগের বার খুলেছিলেন</td><td>${fmt(rec.prevOpen)}</td></tr>
+  </table>
+  <div class="row">
+   <button id="gMax">📖 শেষ পড়া জায়গায়</button>
+   <button class="g" id="gTop">⏮ শুরুতে</button>
+   <button class="g" id="gEnd">⏭ একদম শেষে</button>
+   <button class="g" id="gClose">বন্ধ করুন</button>
+   <button class="r" id="gReset">🗑 প্রগ্রেস রিসেট</button>
+  </div>`;
+  $("info").style.display="flex";
+  $("gMax").onclick=()=>{closeInfo();jumpTo(maxRead);setTimeout(track,250)};
+  $("gTop").onclick=()=>{closeInfo();jumpTo(0);setTimeout(track,250)};
+  $("gEnd").onclick=()=>{closeInfo();jumpTo(msgs.length-1);setTimeout(track,250)};
+  $("gClose").onclick=closeInfo;
+  let armed=false;
+  $("gReset").onclick=function(){
+    if(!armed){armed=true;this.textContent="নিশ্চিত? আবার চাপুন";return}
+    maxRead=-1;prevMax=-1;curPos=0;rec.pos=null;rec.max=null;rec.opens=1;rec.first=Date.now();rec.prevOpen=null;flush();
+    closeInfo();render();jumpTo(0);track();
+  };
+}
+function closeInfo(){$("info").style.display="none"}
+$("infoBtn").onclick=openInfo;
+$("info").onclick=e=>{if(e.target.id==="info")closeInfo()};
+
+/* ===== আগে পড়া চ্যাটের তালিকা (শুরুর স্ক্রিনে) ===== */
+function showHistory(){
+  const h=$("hist");if(!h)return;
+  const list=Object.entries(db).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
+  if(!list.length){h.innerHTML="";return}
+  h.innerHTML="<h4>📚 আগে যেসব চ্যাট পড়েছেন (একই নামের ZIP দিলে ওখান থেকে continue হবে)</h4>"+
+   list.map(([k,r])=>{
+     const pc=r.total?Math.round(((r.max?r.max.i+1:0)/r.total)*100):0;
+     return `<div class="hi"><div><b>${esc(r.name||k)}</b><small>${pc}% পড়া · ${r.opens||1} বার · ${fmt(r.last)}</small></div><button data-k="${esc(k)}" title="মুছুন">✕</button></div>`}).join("");
+  h.querySelectorAll("button").forEach(b=>b.onclick=()=>{delete db[b.dataset.k];flush();showHistory()});
+}
+showHistory();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")&&location.hostname!=="localhost"&&!window.Capacitor){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
 $("f").onchange=e=>{if(e.target.files[0])load(e.target.files[0])};
 $("pick").onclick=()=>$("f").click();
-$("me").onchange=render;
+$("me").onchange=()=>{const p=curPos;rec.me=$("me").value;render();jumpTo(p);flush()};
 $("th").onclick=()=>{
   const r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()==="#0b141a";
   r.setAttribute("data-theme",dark?"light":"dark");

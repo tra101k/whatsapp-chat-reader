@@ -1,21 +1,17 @@
-# 💬 WhatsApp Chat Reader
+# WhatsApp Chat Reader
 
-Open a WhatsApp **exported chat (.zip)** and read it like the real WhatsApp app — chat bubbles, date separators, images, voice messages and videos.
-
-🔒 **100% client-side.** Your chat never leaves your device; nothing is uploaded anywhere.
+Open an exported WhatsApp chat `.zip` and read it like real WhatsApp (images, voice, video).
+Everything runs on your device — nothing is uploaded.
 
 ## Features
-- WhatsApp-style bubbles (green/white), timestamps, date dividers
-- Inline images (tap for fullscreen), voice notes (.opus), videos
-- Choose "who is me" to put your messages on the right
-- Light / dark mode
-- Works with Android and iOS export formats
+- Remembers how far you read, and resumes from the same place next time (matched by ZIP name,
+  so a newer export like `WhatsApp Chat with X (1).zip` continues where you stopped)
+- Progress %, how many times you opened the chat, first/last opened time (🔖 button)
+- Dark / light mode, image lightbox, voice & video playback
+- Installable web app (PWA) and Android APK
 
-## Usage
-1. In WhatsApp: open a chat → ⋮ → More → **Export chat** → *Include media* → save the `.zip`.
-2. Open the app and tap **Select ZIP**.
+## Use
+- Web: https://tra101k.github.io/whatsapp-chat-reader/
+- Android APK: see the **Releases** page (built automatically by GitHub Actions on every push)
 
-> Tip: use Chrome for best `.opus` voice-message support.
-
-## License
-MIT
+MIT License
