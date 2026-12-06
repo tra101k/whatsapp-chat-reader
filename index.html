@@ -51,6 +51,10 @@ h1{margin:0;font-size:34px;font-weight:850;letter-spacing:-.5px;background:linea
 .tag{margin:8px auto 0;color:var(--sub);font-size:15px;line-height:1.5;max-width:340px}
 .vibes{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
 .vibes span{font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:20px;border:1px solid rgba(255,45,117,.45);background:rgba(255,45,117,.1);color:#ff8db4;box-shadow:0 0 14px rgba(255,45,117,.18)}
+.quote{margin:20px 0 0;padding:16px 18px;border-radius:18px;background:var(--card);border:1px solid var(--cardb);text-align:center;cursor:pointer;backdrop-filter:blur(8px);position:relative;min-height:84px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.quote q{display:block;quotes:none;font-size:16px;line-height:1.5;font-style:italic;color:var(--txt);transition:opacity .25s}
+.quote small{color:var(--sub);font-size:11.5px}
+.quote.sw q{opacity:0}
 .credit{margin-top:auto;padding:28px 0 4px;text-align:center;text-decoration:none;display:block;color:var(--sub);font-size:12px;line-height:1.5}
 .credit small{display:block;letter-spacing:.5px;opacity:.85}
 .credit b{display:inline-block;font-size:15px;letter-spacing:.3px;background:linear-gradient(90deg,#ff6a9e,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent;border-bottom:1px solid rgba(255,45,117,.45);padding-bottom:1px}
@@ -142,9 +146,10 @@ h1{margin:0;font-size:34px;font-weight:850;letter-spacing:-.5px;background:linea
   </div>
   <label class="cta" for="f">📂&nbsp; Open chat ZIP</label>
   <p class="note">🔒 Nothing is uploaded — files stay on this device.</p>
+  <div class="quote" id="quote" title="Tap for another"><q id="qt"></q><small>tap for another 🔥</small></div>
   <div id="errBox"></div>
   <div id="libWrap"><div class="sec">Your chats</div><div id="lib"></div></div>
-  <a class="credit" href="https://github.com/tra101k" target="_blank" rel="noopener"><small>From Meta</small><b>tra101k</b></a>
+  <a class="credit" href="https://github.com/tra101k" target="_blank" rel="noopener"><small>From</small><b>tra101k</b></a>
 </main>
 
 <div id="chat" class="hidden"></div>
@@ -154,6 +159,41 @@ h1{margin:0;font-size:34px;font-weight:850;letter-spacing:-.5px;background:linea
 <div id="pct"></div>
 <div class="toast" id="toast"></div>
 <div id="info"><div class="box" id="infoBox"></div></div>
+
+<script>
+(function(){
+var Q=["Tonight, I want your voice close and the world far away.",
+"You looked at me like that, and now I can't think straight.",
+"Slow burn is my favorite kind of fire.",
+"Say my name like you mean every letter.",
+"I don't need the stars. I just need you and a locked door.",
+"Be careful what you whisper to me at midnight.",
+"Your smile is cute. Your eyes are trouble.",
+"Come closer. I promise I only bite a little.",
+"Temptation is just a good idea wearing a smile.",
+"Every late-night text from you feels like a kiss I'm still waiting on.",
+"Good girls get flowers. Bad ideas get me.",
+"Kiss me like you've been thinking about it all day.",
+"My heart behaves. My mind, around you, does not.",
+"Let's be the reason our friends say 'get a room'.",
+"The best conversations start at 2 a.m. and end with no sleep.",
+"Hold my hand. Hold my gaze. Hold me closer.",
+"You're my favorite notification.",
+"Don't tempt me with a good time.",
+"Raat ta lomba, kotha gulo chhoto, ar tumi ekdom kache.",
+"Tomar ek 'hmm' e amar ghum ura jay. Tui amar bipod. 🔥",
+"Chokh e chokh rakho, baki ta raat bolbe.",
+"Tumi kache esho, ami bolbo na je ami lojja pai ni. 😏",
+"Ektu kache esho, ektu aro. Ami kamor dibo na... prai. 😈",
+"Moner kotha shuni na, shudhu tomar kotha shuni.",
+"Tomar hasi dekhe amar jaan jay, tomar chokh dekhe amar maan jay."];
+var el=document.getElementById("qt"),box=document.getElementById("quote"),last=-1;
+function pick(){var i;do{i=Math.floor(Math.random()*Q.length)}while(i===last&&Q.length>1);last=i;return Q[i]}
+function show(){box.classList.add("sw");setTimeout(function(){el.textContent="\u201C"+pick()+"\u201D";box.classList.remove("sw")},180)}
+el.textContent="\u201C"+pick()+"\u201D";
+box.addEventListener("click",show);
+})();
+</script>
 
 <!-- All app logic lives in Rust (src/*.rs) compiled to WebAssembly. This is only the loader. -->
 <script type="module">
