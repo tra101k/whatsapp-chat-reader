@@ -177,6 +177,33 @@ fn toast(t: &str) {
 fn set_theme(t: &str) {
     let _ = doc().document_element().unwrap().set_attribute("data-theme", t);
     ls_set("wcr.theme", t);
+    native_bar(t);
+}
+
+/// In the Android app, colour the system status bar to match the theme (no-op in a browser).
+fn native_bar(theme: &str) {
+    let Ok(cap) = Reflect::get(&win(), &"Capacitor".into()) else { return };
+    if cap.is_undefined() || cap.is_null() {
+        return;
+    }
+    let Ok(plugins) = Reflect::get(&cap, &"Plugins".into()) else { return };
+    if plugins.is_undefined() || plugins.is_null() {
+        return;
+    }
+    let Ok(sb) = Reflect::get(&plugins, &"StatusBar".into()) else { return };
+    if sb.is_undefined() || sb.is_null() {
+        return;
+    }
+    let (color, style) = if theme == "light" { ("#FFF3F7", "LIGHT") } else { ("#12050C", "DARK") };
+    for (m, k, v) in [("setBackgroundColor", "color", color), ("setStyle", "style", style)] {
+        let o = Object::new();
+        let _ = Reflect::set(&o, &k.into(), &v.into());
+        if let Ok(f) = Reflect::get(&sb, &m.into()) {
+            if let Some(f) = f.dyn_ref::<Function>() {
+                let _ = f.call1(&sb, &o);
+            }
+        }
+    }
 }
 
 // ───────────────────────── IndexedDB (saved ZIPs) ─────────────────────────

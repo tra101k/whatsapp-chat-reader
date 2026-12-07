@@ -1,1 +1,9 @@
-{"appId":"com.tra101k.chatreader","appName":"After Dark","webDir":"www","android":{"allowMixedContent":false}}
+{
+ "appId": "com.tra101k.chatreader",
+ "appName": "After Dark",
+ "webDir": "www",
+ "android": {
+  "allowMixedContent": false
+ },
+ "backgroundColor": "#0b0408"
+}

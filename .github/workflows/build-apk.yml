@@ -79,6 +79,20 @@ jobs:
             }}
           }}
           """)
+
+      - name: Status bar / navigation bar colours
+        run: |
+          python3 - <<'PY'
+          import re
+          p="android/app/src/main/res/values/styles.xml"
+          s=open(p,encoding="utf-8").read()
+          extra=('<item name="android:background">@null</item>\n'
+                 '        <item name="android:statusBarColor">#12050C</item>\n'
+                 '        <item name="android:navigationBarColor">#0B0408</item>\n'
+                 '        <item name="android:windowLightStatusBar">false</item>')
+          s=s.replace('<item name="android:background">@null</item>',extra)
+          open(p,"w",encoding="utf-8").write(s)
+          print(s)
           PY
 
       - name: App icon
