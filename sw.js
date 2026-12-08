@@ -1,4 +1,4 @@
-const C="wcr-v6",F=["./","index.html","manifest.json","icon-192.png","pkg/after_dark.js","pkg/after_dark_bg.wasm"];
+const C="wcr-v7",F=["./","index.html","manifest.json","icon-192.png","pkg/after_dark.js","pkg/after_dark_bg.wasm"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;

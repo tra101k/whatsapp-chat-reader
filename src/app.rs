@@ -62,6 +62,7 @@ struct App {
     max_read: isize,
     prev_max: isize,
     ready: bool,
+    title: String,
     in_chat: bool,
     armed: bool,
     els: Vec<HtmlElement>,
@@ -582,9 +583,10 @@ fn show_home() {
     });
     set_hidden("home", false);
     set_hidden("chat", true);
-    for id in ["homeBtn", "me", "infoBtn"] {
+    for id in ["homeBtn", "me"] {
         set_hidden(id, true);
     }
+    set_tab("tabChats");
     set_display("pct", "none");
     set_display("toast", "none");
     set_text("av", "🔥");
@@ -597,9 +599,82 @@ fn show_chat_view() {
     with(|a| a.in_chat = true);
     set_hidden("home", true);
     set_hidden("chat", false);
-    for id in ["homeBtn", "me", "infoBtn"] {
+    for id in ["homeBtn", "me"] {
         set_hidden(id, false);
     }
+    set_tab("tabReader");
+}
+
+/// Highlights the active bottom tab; the Reader tab is dimmed until a chat has been opened.
+fn set_tab(active: &str) {
+    for t in ["tabChats", "tabReader"] {
+        let _ = el(t).class_list().toggle_with_force("on", t == active);
+    }
+    let empty = with(|a| a.msgs.is_empty());
+    let _ = el("tabReader").class_list().toggle_with_force("off", empty);
+}
+
+fn go_home() {
+    if !with(|a| a.in_chat) {
+        return;
+    }
+    let in_hist = win()
+        .history()
+        .ok()
+        .and_then(|h| h.state().ok())
+        .and_then(|s| Reflect::get(&s, &"v".into()).ok())
+        .and_then(|v| v.as_string())
+        .as_deref()
+        == Some("chat");
+    if in_hist {
+        let _ = win().history().unwrap().back();
+    } else {
+        show_home();
+    }
+}
+
+fn go_reader() {
+    if with(|a| a.in_chat) {
+        return;
+    }
+    if with(|a| a.msgs.is_empty()) {
+        toast("Open a chat first — tap the + button");
+        return;
+    }
+    let (title, p) = with(|a| (a.title.clone(), a.cur_pos));
+    set_text("title", &title);
+    set_text("av", &title.trim().chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()));
+    show_chat_view();
+    jump_to(p);
+    timeout(150, move || {
+        jump_to(p);
+        with(|a| a.ready = true);
+        track();
+    });
+    set_display("pct", "block");
+    update_status();
+    push_chat_state();
+}
+
+fn settings_html() -> String {
+    let light = doc().document_element().and_then(|e| e.get_attribute("data-theme")).as_deref() == Some("light");
+    format!(
+        "<h3>Settings</h3><div class=\"sec2\">Appearance</div>\
+         <div class=\"seg\"><button data-act=\"theme-dark\" class=\"{d}\">🌙 Velvet</button>\
+         <button data-act=\"theme-light\" class=\"{l}\">☀️ Blush</button></div>\
+         <div class=\"sec2\">About</div><div class=\"grp\">\
+         <div class=\"li\"><span>After Dark</span><small>Rust + WebAssembly</small></div>\
+         <div class=\"li\"><span>Privacy</span><small>Everything stays on this device</small></div>\
+         <a class=\"li\" href=\"https://github.com/tra101k\" target=\"_blank\" rel=\"noopener\"><span>From</span><small>tra101k ›</small></a></div>\
+         <div class=\"row\"><button class=\"g\" data-act=\"close\">Done</button></div>",
+        d = if light { "" } else { "on" },
+        l = if light { "on" } else { "" },
+    )
+}
+
+fn open_settings() {
+    set_html("infoBox", &settings_html());
+    set_display("info", "flex");
 }
 
 fn render_lib() {
@@ -720,6 +795,7 @@ async fn load_chat(blob: &Blob, name: &str) -> Result<(), String> {
         a.zip = zip;
         a.entries = entries;
         let title = if nm.is_empty() { other } else { nm.clone() };
+        a.title = title.clone();
         (opts, me_def, title)
     });
     set_html("me", &opts);
@@ -830,6 +906,10 @@ fn open_info() {
 fn info_action(act: &str, btn: &Element) {
     match act {
         "close" => set_display("info", "none"),
+        "theme-dark" | "theme-light" => {
+            set_theme(if act == "theme-light" { "light" } else { "dark" });
+            set_html("infoBox", &settings_html());
+        }
         "max" | "top" | "end" => {
             set_display("info", "none");
             let i = match act {
@@ -870,26 +950,22 @@ fn info_action(act: &str, btn: &Element) {
 // ───────────────────────── wiring ─────────────────────────
 
 fn wire() {
-    on("th", "click", |_| {
-        let dark = doc().document_element().and_then(|e| e.get_attribute("data-theme")).as_deref() != Some("light");
-        set_theme(if dark { "light" } else { "dark" });
-    });
-    on("homeBtn", "click", |_| {
-        let in_hist = win()
-            .history()
-            .ok()
-            .and_then(|h| h.state().ok())
-            .and_then(|s| Reflect::get(&s, &"v".into()).ok())
-            .and_then(|v| v.as_string())
-            .as_deref()
-            == Some("chat");
-        if in_hist {
-            let _ = win().history().unwrap().back();
-        } else {
-            show_home();
+    on("homeBtn", "click", |_| go_home());
+    on("tabChats", "click", |_| {
+        if with(|a| a.in_chat) {
+            go_home();
         }
     });
-    on("infoBtn", "click", |_| open_info());
+    on("tabReader", "click", |_| go_reader());
+    on("tabStats", "click", |_| {
+        if with(|a| a.msgs.is_empty()) {
+            toast("Open a chat first — tap the + button");
+        } else {
+            go_reader();
+            open_info();
+        }
+    });
+    on("tabSettings", "click", |_| open_settings());
     on("info", "click", |e| {
         let Some(t) = target(&e) else { return };
         if t.id() == "info" {
